@@ -94,6 +94,11 @@ bool mistral::CycloneV::inv_set(rnode_index node, bool value)
 mistral::CycloneV::invert_t mistral::CycloneV::rnode_is_inverting(rnode_index ri) const
 {
   const rnode_object *ro = ri2ro(ri);
+  // Dangling references (e.g. p2r entries naming an rnode that is not in
+  // the node table) have no object; report them as unknown rather than
+  // dereferencing null.
+  if(!ro)
+    return INV_UNKNOWN;
   rnode_coords rn = ro->rc();
   if(rn.t() == WM)
     return INV_NO;

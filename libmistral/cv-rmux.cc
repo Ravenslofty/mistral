@@ -1,6 +1,7 @@
 #include "cyclonev.h"
 #include "bdz-ph.h"
 
+#include <map>
 #include <set>
 #include <math.h>
 
@@ -201,9 +202,12 @@ std::vector<std::pair<mistral::CycloneV::rnode_index, mistral::CycloneV::rnode_i
       if(snodei != 0xffffffff) {
 	rnode_coords snode = ri2rc(snodei);
 	rnode_coords dnode = r->rc();
-	if(dnode.t() == DCMUX && snode.t() == TCLK && rmux_is_default(snode))
+	// Note: snode/dnode are rnode_coords, not rnode_index — passing them
+	// directly to rmux_is_default() would implicitly convert via
+	// rnode_coords::operator bool() and always test node index 1.
+	if(dnode.t() == DCMUX && snode.t() == TCLK && rmux_is_default(rc2ri(snode)))
 	  continue;
-	if(dnode.t() == SCLK && rmux_is_default(dnode)) {
+	if(dnode.t() == SCLK && rmux_is_default(rc2ri(dnode))) {
 	  continue; // Should test if there's a downlink link.
 	}
 
@@ -223,7 +227,8 @@ std::vector<std::pair<mistral::CycloneV::rnode_index, mistral::CycloneV::rnode_i
   std::vector<std::pair<rnode_index, rnode_index>> links;
   auto blinks = route_all_active_links();
   std::unordered_map<rnode_index, rnode_index> backtracks;
-  std::unordered_map<rnode_index, uint32_t> mode;
+  // std::map (not unordered_map) so the output order is deterministic
+  std::map<rnode_index, uint32_t> mode;
 
   for(const auto &l : blinks) {
     mode[l.first] |= 1;
@@ -249,7 +254,8 @@ std::vector<std::vector<mistral::CycloneV::rnode_index>> mistral::CycloneV::rout
   std::vector<std::vector<rnode_index>> links;
   auto blinks = route_all_active_links();
   std::unordered_map<rnode_index, rnode_index> backtracks;
-  std::unordered_map<rnode_index, uint32_t> mode;
+  // std::map (not unordered_map) so the output order is deterministic
+  std::map<rnode_index, uint32_t> mode;
 
   for(const auto &l : blinks) {
     mode[l.first] |= 1;

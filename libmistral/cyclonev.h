@@ -577,7 +577,12 @@ namespace mistral {
     rnode_index rc2ri(rnode_coords rc) const;
     const rnode_object *rc2ro(rnode_coords rc) const;
     const rnode_object *ri2ro(rnode_index ri) const;
-    const rnode_coords ri2rc(rnode_index ri) const { return ri == 0xffffffff ? rnode_coords() : ri2ro(ri)->rc(); }
+    const rnode_coords ri2rc(rnode_index ri) const {
+      const rnode_object *ro = ri2ro(ri);
+      // Dangling indices (e.g. from p2r references to rnodes that are not
+      // in the node table) have no object; return an empty rnode_coords.
+      return ro ? ro->rc() : rnode_coords();
+    }
 
     rnode_index pnode_to_rnode(pnode_coords pn) const;
     pnode_coords rnode_to_pnode(rnode_index rn) const;

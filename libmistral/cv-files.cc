@@ -85,7 +85,7 @@ void mistral::CycloneV::rbf_load(const void *data, uint32_t size)
     bool high = false;
     auto r = [&comp, &high]() -> uint8_t { if(high) { high = false; return *comp++ >> 4; } else { high = true; return *comp & 0xf; }};
 
-    while(uncomp < &framed_cram[framed_bytes]) {
+    while(uncomp - framed_cram.data() < framed_bytes) {
       uint8_t key = r();
       uint8_t v;
       v = key & 1 ? r() : 0;
