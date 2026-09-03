@@ -332,7 +332,7 @@ i pcs8g_digi_rx_prbs_ver                   m:5
   1a prbs_15
   1c prbs_31
 i pcs8g_digi_rx_prbs_clr_flag_en           b-   2084 | 1140 | 196
-i pcs8g_digi_rx_cid_pattern                r-:8
+i pcs8g_digi_rx_cid_pattern                r-:9
   * 2401 2402 2403 2404 2405 2406 2407 2408 2409
   * 1457 1458 1459 1460 1461 1462 1463 1464 1465
   * 513 514 515 516 517 518 519 520 521
