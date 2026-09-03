@@ -326,7 +326,7 @@ static void show_p2p(char **args)
 
   auto r = model->get_all_p2p();
   for(const auto &e : r)
-    printf("%s %s\n", e.first.to_string().c_str(), model->ri2rc(e.second).to_string().c_str());
+    printf("%s %s\n", e.first.to_string().c_str(), e.second.to_string().c_str());
 
   delete model;
 }
