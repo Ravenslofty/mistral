@@ -725,12 +725,13 @@ namespace mistral {
       uint8_t hps_x, hps_y;
       xycoords    ctrl;
 
-      uint64_t default_oram[12];
+      uint64_t default_oram[6];
 
       uint16_t frame_size;
       uint16_t pram_sizes[32];
       uint16_t noedcrc_zones[12];
       uint16_t postamble_1, postamble_2;
+      uint16_t size_adjust;
       uint16_t x_to_bx[122];
       tile_type_t column_types[122];
 
@@ -1165,7 +1166,6 @@ namespace mistral {
 
     void oram_clear();
     void oram_load(const uint8_t *data);
-    void oram_save(uint8_t *data) const;
 
     static uint16_t crc16(const uint8_t *src, uint32_t len);
     uint32_t crc32(const uint8_t *src) const;

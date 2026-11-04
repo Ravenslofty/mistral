@@ -22,7 +22,7 @@ const mistral::CycloneV::die_info mistral::CycloneV::e50f = {
   xycoords(0, 4),          // control block position
 
   // default options
-  { 0x10706080d0, 0x128a0f3024, 0xa001858f7f, 0x9bffffffff, 0xfffffffe80, 0xa0aa8d803f, 0xf000280e02, 0xffffffff6a, 0x00000030c2, 0x3b030ecc05, 0x0730508412, 0xcf82a00848 },
+  { 0x1070608010, 0x128a0f3024, 0xa001858ac0, 0x3b030ecc05, 0x0730508412, 0xcf82a00848 },
 
   // frame size
   129,
@@ -35,6 +35,9 @@ const mistral::CycloneV::die_info mistral::CycloneV::e50f = {
 
   // postambles
   102, 388,
+
+  // size adjust
+  2855,
 
   // x to bit x
   {

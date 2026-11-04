@@ -150,14 +150,20 @@ void mistral::CycloneV::oram_save(uint64_t v, uint8_t strip, uint8_t off, uint8_
 
 void mistral::CycloneV::oram_clear()
 {
-  for(int i = 0x00; i != 0x08; i++)
+  for(int i = 0x00; i != 0x03; i++)
     oram[i] = di.default_oram[i];
+  oram[3] = 0x5b'ffff'ffff;
+  oram[4] = 0xff'ffff'fe80;
+  oram[5] = 0x3f;
+  oram[6] = 0xf0'0000'0002;
+  oram[7] = 0x6a;
   for(int i = 0x08; i != 0x0c; i++)
-    oram[i] = 0xffffffffff;
-  for(int i = 0x0c; i != 0x10; i++)
-    oram[i] = di.default_oram[i-4];
+    oram[i] = 0xffffffffffff;
+  oram[0x0c] = 0x30c2;
+  for(int i = 0x0d; i != 0x10; i++)
+    oram[i] = di.default_oram[i-0x0a];
   for(int i = 0x10; i != 0x20; i++)
-    oram[i] = 0xffffffffff;
+    oram[i] = 0xffffffffffff;
 
   bmux_set_default(BNONE, xycoords(), 0, bm_opt, BM_ORAM, 0);
 }
@@ -169,26 +175,4 @@ void mistral::CycloneV::oram_load(const uint8_t *data)
     for(int bit = 0; bit != 40; bit++)
       if(data[0x84 + (strip >> 3) + (bit << 2)] & (0x80 >> (strip & 7)))
 	oram[strip] |= uint64_t(1) << bit;
-}
-
-void mistral::CycloneV::oram_save(uint8_t *data) const
-{
-  memset(data, 0xff, 0x80);
-  memset(data+0x80, 'j', 4);
-
-  memset(data + 0x84, 0x00, 0xa0);
-
-  for(int strip = 0; strip != 32; strip++)
-    for(int bit = 0; bit != 40; bit++)
-      if((oram[strip] >> bit) & 1)
-	data[0x84 + (strip >> 3) + (bit << 2)] |= 0x80 >> (strip & 7);
-
-  data[0x124] = 0x00;
-  data[0x125] = 0x00;
-
-  uint16_t checksum = crc16(data + 0x84, 0x126 - 0x84);
-  data[0x126] = checksum;
-  data[0x127] = checksum >> 8;
-
-  memset(data + 0x128, 0xff, di.frame_size*4 - 0xb8);
 }

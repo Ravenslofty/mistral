@@ -122,10 +122,9 @@ void mistral::CycloneV::rbf_save(std::vector<uint8_t> &data)
   uint32_t pram_frame_bytes = di.frame_size*4 + 8;
   uint32_t oram_frame_bytes = pram_frame_bytes + 104;
   uint32_t pram_blocks = (mpram + di.frame_size - 1)/di.frame_size;
+
   data.clear();
   data.resize(oram_frame_bytes + pram_frame_bytes * pram_blocks);
-
-  oram_save(data.data());
 
   for(int bit = 31; bit >= 0; bit--) {
     uint8_t mask = 1 << (bit & 7);
@@ -160,29 +159,25 @@ void mistral::CycloneV::rbf_save(std::vector<uint8_t> &data)
   opt_setting_t comp;
   opt_get(COMPRESSION_DIS, comp);
 
-  std::vector<uint8_t> framed_cram;
-  uint8_t *framed;
+  // cram frames + postambles in one buffer: the postamble is
+  // compressed as part of the stream, not appended raw
   uint32_t framed_bytes = di.cram_sx * cram_frame_bytes;
-  if(!comp.s) {
-    framed_cram.resize(framed_bytes, 0x00);
-    framed = framed_cram.data();
-  } else {
-    data.resize(data.size() + framed_bytes, 0x00);
-    framed = &data[oram_frame_bytes + pram_frame_bytes * pram_blocks];
-  }
+  uint32_t framed_total = framed_bytes + di.postamble_1 + 14 + di.postamble_2;
+  std::vector<uint8_t> framed(framed_total, 0x00);
+  uint8_t *framedp = framed.data();
 
-  int idx = 0;
-  framed[             0*cram_frame_bytes + 0] = 0x84;
-  framed[             0*cram_frame_bytes + 1] = 0x3e;
-  framed[             0*cram_frame_bytes + 2] = 0x01;
-  framed[(di.cram_sx-1)*cram_frame_bytes + 0] = 0x42;
-  framed[(di.cram_sx-1)*cram_frame_bytes + 1] = 0x9f;
-  framed[(di.cram_sx-1)*cram_frame_bytes + 2] = 0x00;
+  framedp[             0*cram_frame_bytes + 0] = 0x84;
+  framedp[             0*cram_frame_bytes + 1] = 0x3e;
+  framedp[             0*cram_frame_bytes + 2] = 0x01;
+  framedp[(di.cram_sx-1)*cram_frame_bytes + 0] = 0x42;
+  framedp[(di.cram_sx-1)*cram_frame_bytes + 1] = 0x9f;
+  framedp[(di.cram_sx-1)*cram_frame_bytes + 2] = 0x00;
   
   uint32_t cram_frame_bits = di.frame_size - 7;
   int32_t offset = padding - 32;
+  int idx = 0;
   for(uint32_t x = 0; x != di.cram_sx; x ++) {
-    uint8_t *d = framed + x*cram_frame_bytes;
+    uint8_t *d = framedp + x*cram_frame_bytes;
     for(uint32_t y = 32; y != di.cram_sy; y ++) {
       uint32_t cpos = x + di.cram_sx * y;
       if((cram[cpos >> 3] >> (cpos & 7)) & 1) {
@@ -207,13 +202,37 @@ void mistral::CycloneV::rbf_save(std::vector<uint8_t> &data)
     d[cram_frame_bytes - 1] = crc >> 8;
   }
 
-  if(!comp.s) {
+  // postamble 1
+  coff = framed_bytes;
+  framedp[coff] = 0xec;
+  framedp[coff+1] = 0x64;
+  uint16_t crc = crc16(framedp + coff, di.postamble_1);
+  coff += di.postamble_1;
+  framedp[coff] = crc;
+  framedp[coff+1] = crc >> 8;
+  coff += 2;
+
+  // marker block
+  framedp[coff] = 0xae;
+  framedp[coff+1] = 0xfb;
+  uint32_t sync = coff + 6;
+  crc = crc16(framedp + coff, 10);
+  framedp[coff+10] = crc;
+  framedp[coff+11] = crc >> 8;
+  coff += 12;
+
+  // postamble 2
+  memset(framedp + coff, 0xff, di.postamble_2);
+
+  if(comp.s) {
+    data.insert(data.end(), framed.begin(), framed.end());
+  } else {
     bool high = false;
     auto w = [&data, &high](uint8_t nib) { if(high) { data.back() |= nib << 4; high = false; } else { data.push_back(nib); high = true; }};
-                
-    for(uint32_t i = 0; i < framed_bytes; i += 2) {
-      uint8_t sv1 = *framed++;
-      uint8_t sv2 = *framed++;
+
+    for(uint32_t i = 0; i < sync; i += 2) {
+      uint8_t sv1 = framedp[i];
+      uint8_t sv2 = framedp[i+1];
       uint8_t mask = 0;
       if(sv1 & 0x0f) mask |= 1;
       if(sv1 & 0xf0) mask |= 2;
@@ -225,26 +244,52 @@ void mistral::CycloneV::rbf_save(std::vector<uint8_t> &data)
       if(mask & 4) w(sv2 & 0xf);
       if(mask & 8) w(sv2 >> 4);
     }
-    while(high)
-      w(0xf);
+
+    // all these are ways to encode "00 00 00 00" in compressed form;
+    // pick the one that makes the final size 32-bit aligned
+    const uint64_t NIBBLES[8] = {0x0000f000e, 0x0000f00c, 0x0000f08, 0x0000f0, 0x000e0, 0x00c0, 0x080, 0x00};
+    int slot = (data.size()*2 - (high ? 1 : 0) + ((di.postamble_2 & 8) == 0 ? 0 : 4)) & 7;
+    for(int i = 0; i != 9 - slot; i++)
+      w((NIBBLES[slot] >> (4*i)) & 0xf);
+
+    // the CRC is always written as f + two bytes, whatever its value;
+    // with the alignment above the f lands on the top nibble of the
+    // current byte
+    data.back() |= 0xf0;
+    data.push_back(framedp[sync+4]);
+    data.push_back(framedp[sync+5]);
+
+    // the final ff block size is always a multiple of 4, and a 4-block
+    // of 0xff encodes as five bytes of 0xff
+    data.resize(data.size() + di.postamble_2/4*5, 0xff);
   }
 
-  coff = data.size();
-  data.resize(coff + di.postamble_1, 0x00);
-  data[coff] = 0xec;
-  data[coff+1] = 0x64;
-  uint16_t crc = crc16(&data[coff], di.postamble_1);
-  data.push_back(crc);
-  data.push_back(crc >> 8);
+  // oram (done last because it includes the bitstream size)
+  memset(data.data(), 0xff, 0x80);
+  memset(data.data()+0x80, 'j', 4);
+  memset(data.data() + 0x84, 0x00, 0xa0);
 
-  coff = data.size();
-  data.resize(coff + 10, 0x00);
-  data[coff] = 0xae;
-  data[coff+1] = 0xfb;
-  crc = crc16(&data[coff], 10);
-  data.push_back(crc);
-  data.push_back(crc >> 8);
+  for(int strip = 0; strip != 32; strip++)
+    for(int bit = 0; bit != 40; bit++)
+      if((oram[strip] >> bit) & 1)
+	data[0x84 + (strip >> 3) + (bit << 2)] |= 0x80 >> (strip & 7);
 
-  coff = data.size();
-  data.resize(coff + di.postamble_2, 0xff);
+  uint32_t size = data.size()*8 - (comp.s ? 2437 : di.size_adjust);
+  for(int sbit = 0; sbit != 32; sbit++) {
+    int strip = sbit > 24 ? 4 : 5;
+    int bit = sbit > 24 ? sbit - 25 : sbit + 15;
+    uint8_t *p = &data[0x84 + (strip >> 3) + (bit << 2)];
+    uint8_t m = 0x80 >> (strip & 7);
+    if((size >> sbit) & 1)
+      *p |= m;
+    else
+      *p &= ~m;
+  }
+
+  data[0x124] = 0x00;
+  data[0x125] = 0x00;
+  uint16_t checksum = crc16(&data[0x84], 0x126 - 0x84);
+  data[0x126] = checksum;
+  data[0x127] = checksum >> 8;
+  memset(&data[0x128], 0xff, di.frame_size*4 - 0xb8);
 }

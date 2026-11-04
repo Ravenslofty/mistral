@@ -212,8 +212,6 @@ void mistral::CycloneV::bmux_r_solve_default(block_type_t btype, xycoords pos, i
   case BNONE: // options
     if(mux->mux == IDCODE)
       def = model->variant.idcode;
-    else if(mux->mux == OPT_A)
-      def = 0x1dff;
     break;
 
   default: break;
