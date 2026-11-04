@@ -1122,7 +1122,6 @@ void mistral::CycloneV::rnode_timing_generate_line(const rnode_index *targets,
       tposc++;
     else
       tpost++;
-
   //  printf("start %g\n", caps);
   for(;;) {
     double next_c;
@@ -1134,15 +1133,14 @@ void mistral::CycloneV::rnode_timing_generate_line(const rnode_index *targets,
       next_c = 0;
 
     } else if(target_pos[tpos] & 0x8000) {
-      next_pos = target_pos[tpos] & 0x4fff;
+      next_pos = target_pos[tpos] & 0x3fff;
       next_c = targets_caps[tposc];
 
     } else {
-      next_pos = target_pos[tpos] & 0x4fff;
+      next_pos = target_pos[tpos] & 0x3fff;
       const rnode_object *rnt = ri2ro(targets[tpost]);
       int back_incoming_index = target_pos[tpos] & 0x4000 ? 1 : 0;
       const dnode_driver &back_driver = driver_bank[rnt->driver(back_incoming_index)];
-
       if(rnt->pattern() == 0xfe || rmux_get_source(*rnt) == rn) {
 	next_c = back_driver.con.rf[edge];
 	active_target = targets[tpost];
@@ -1152,7 +1150,6 @@ void mistral::CycloneV::rnode_timing_generate_line(const rnode_index *targets,
 	next_c = back_driver.coff.rf[edge];
     }
 
-    //    printf("Next node %g\n", next_c);
     if(next_pos - current_pos < line_coalescing) {
       current_c += next_c;
       if(needed_output) {
