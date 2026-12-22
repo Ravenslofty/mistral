@@ -26,11 +26,15 @@ uint32_t mistral::CycloneV::find_pram_fixed(xycoords p, int start, int count) co
 void mistral::CycloneV::add_pram_blocks()
 {
   for(uint32_t i = 0; i != dhead->count_iob; i++)
-    if(iob_infos[i].idx == 0 && iob_infos[i].btype == GPIO)
+    if(iob_infos[i].idx == 0 && iob_infos[i].btype == GPIO) {
       gpio_pos.push_back(iob_infos[i].pos);
+      tile_bels[iob_infos[i].pos.v].push_back(GPIO);
+    }
 
-  for(uint32_t i = 0; i != dhead->count_dqs16; i++)
+  for(uint32_t i = 0; i != dhead->count_dqs16; i++) {
     dqs16_pos.push_back(dqs16_infos[i].pos);
+    tile_bels[dqs16_infos[i].pos.v].push_back(DQS16);
+  }
 
   add_pram_fixed(fpll_pos,   FPLL,   FB_FPLL,    8);
   add_pram_fixed(cmuxc_pos,  CMUXCR, FB_CMUXC,   4);

@@ -46,5 +46,11 @@ PYBIND11_MODULE(pymistral, m)
     }), py::arg("model"))
     .def_static("models", get_models, py::return_value_policy::reference)
     .def("get_tile_sx", &CycloneV::get_tile_sx)
-    .def("get_tile_sy", &CycloneV::get_tile_sy);
+    .def("get_tile_sy", &CycloneV::get_tile_sy)
+    .def("pos_get_bels", [](const CycloneV &cv, int x, int y) {
+      std::vector<std::string> res;
+      for(auto bt : cv.pos_get_bels(CycloneV::xycoords(x, y)))
+	      res.push_back(CycloneV::block_type_names[bt]);
+      return res;
+    }, py::arg("x"), py::arg("y"));
 }
