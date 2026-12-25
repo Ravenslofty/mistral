@@ -23,7 +23,7 @@ void file_load(const char *fname, uint8_t *&data, uint32_t &size)
 {
   char msg[4096];
   sprintf(msg, "Open %s", fname);
-  FILE *fd = fopen(fname, "r");
+  FILE *fd = fopen(fname, "rb");
   if(!fd) {
     perror(msg);
     exit(2);
@@ -41,7 +41,7 @@ void file_save(const char *fname, const uint8_t *data, uint32_t size)
 {
   char msg[4096];
   sprintf(msg, "Open %s", fname);
-  FILE *fd = fopen(fname, "w");
+  FILE *fd = fopen(fname, "wb");
   if(!fd) {
     perror(msg);
     exit(2);
@@ -373,7 +373,7 @@ static void decompile(char **args)
 
   char msg[4096];
   sprintf(msg, "Open %s", args[2]);
-  FILE *fd = fopen(args[2], "w");
+  FILE *fd = fopen(args[2], "wb");
   if(!fd) {
     perror(msg);
     exit(2);
