@@ -59,6 +59,24 @@ foreach(die e50f gx25f gt75f gt150f gt300f sx50f sx120f)
 endforeach()
 
 
+function(embed_binary obj bin)
+    if(APPLE)
+        string(MAKE_C_IDENTIFIER "__binary_${bin}" sym)
+        file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/${bin}.s
+            ".const\n.globl ${sym}_start, ${sym}_end\n.balign 16\n${sym}_start: .incbin \"${bin}\"\n${sym}_end:\n")
+        set(command ${CMAKE_CXX_COMPILER} -c -o ${obj} ${bin}.s)
+    else()
+        set(command ld -r -b binary -o ${obj} ${bin})
+    endif()
+    add_custom_command(
+       OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${obj}
+       WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+       COMMAND ${command}
+       DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${bin}
+    )
+endfunction()
+
+
 # Binary routing/timing information generation
 
 foreach(die e50f gx25f gt75f gt150f gt300f sx50f sx120f)
@@ -68,12 +86,7 @@ foreach(die e50f gx25f gt75f gt150f gt300f sx50f sx120f)
        DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/../generator/generator ${DATA}/${die}-r.txt.xz ${DATA}/${die}-l.txt.xz ${DATA}/${die}-d.txt.xz ${DATA}/${die}-p2r.txt ${DATA}/${die}-p2p.txt ${DATA}/${die}-inv.txt
     )
 
-    add_custom_command(
-       OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cvd-${die}-r.o
-       WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-       COMMAND ld -r -b binary -o cvd-${die}-r.o ${die}-r.bin
-       DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${die}-r.bin
-    )
+    embed_binary(cvd-${die}-r.o ${die}-r.bin)
 
     list(APPEND mistral_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/cvd-${die}-r.o)
 
@@ -88,12 +101,7 @@ add_custom_command(
    DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/../generator/generator ${DATA}/driver-models.txt.xz
 )
 
-add_custom_command(
-   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cv-global.o
-   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-   COMMAND ld -r -b binary -o cv-global.o global.bin
-   DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/global.bin
-)
+embed_binary(cv-global.o global.bin)
 
 list(APPEND mistral_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/cv-global.o)
 
